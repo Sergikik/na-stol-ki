@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#121212">
+<title>Настолки — запись на игры</title>
+<script src="https://telegram.org/js/telegram-web-app.js" async></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg: #121212; --panel: #1a1a1a; --line: #2a2a2a;
+  --text: #e0e0e0; --muted: #808080;
+  --brass: #b08d57; --brass-light: #d4b47a;
+  --green-bg: #1e3629; --green-line: #2f5a41;
+  --red-bg: #422323; --red-line: #7a3e3e;
+  --blue-bg: #1a2530; --blue-line: #2d4255;
+}
+html, body { margin: 0; padding: 0; height: 100%; }
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); user-select: none; -webkit-user-select: none; overflow: hidden; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+button { font-family: inherit; font-weight: 600; color: var(--text); border: none; border-radius: 8px; cursor: pointer; background: #2a2a2a; transition: transform .08s, filter .08s; }
+button:active { transform: translateY(1px); filter: brightness(1.15); }
+button:disabled { opacity: .35; pointer-events: none; }
+
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.top { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top-title { font-weight: 800; color: var(--brass-light); font-size: 17px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-btn { background: transparent; border: 1px solid #444; padding: 6px 10px; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #666; flex-shrink: 0; }
+.dot.on { background: #4caf72; box-shadow: 0 0 6px #4caf72aa; } .dot.off { background: #c0563f; }
+.content { flex: 1 1 auto; overflow-y: auto; padding: 12px 12px 24px; }
+.tabs { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { background: transparent; border-radius: 0; padding: 9px 0 10px; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.tabs button .ic { font-size: 18px; line-height: 1; filter: grayscale(1); opacity: .7; }
+.tabs button.active { color: var(--brass-light); } .tabs button.active .ic { filter: none; opacity: 1; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 600; margin-bottom: 8px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.muted { color: var(--muted); }
+.empty { text-align: center; color: var(--muted); font-size: 13px; padding: 16px 0; opacity: .85; line-height: 1.5; }
+.hint { background: #1e1e1e; border-left: 3px solid var(--brass); border-radius: 4px; padding: 8px 12px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.hint b { color: var(--text); }
+.act { padding: 13px 8px; font-size: 14px; background: #262626; border: 1px solid #333; border-radius: 10px; }
+.act.primary { background: var(--green-bg); border-color: var(--green-line); }
+.act.brass { background: #2e2a22; border-color: #5a4a30; color: var(--brass-light); }
+.act.blue { background: var(--blue-bg); border-color: var(--blue-line); }
+.act.red { background: var(--red-bg); border-color: var(--red-line); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 8px 11px; font-size: 13px; background: #252525; border: 1px solid #333; border-radius: 8px; }
+.chip.sel { background: #2e2a22; border-color: var(--brass); color: var(--brass-light); }
+.chip.small { padding: 6px 9px; font-size: 12px; }
+.chip .n { font-size: 10px; color: var(--muted); margin-left: 5px; font-weight: 700; }
+.chip.sel .n { color: var(--brass); }
+.chip.add { border-style: dashed; color: var(--brass-light); }
+.tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 4px; background: #262626; border: 1px solid #333; color: var(--muted); margin: 2px 4px 2px 0; }
+.tag.g { background: var(--green-bg); border-color: var(--green-line); color: #9fd4b0; }
+.tag.b { background: #2e2a22; border-color: #5a4a30; color: var(--brass-light); }
+.tag.r { background: var(--red-bg); border-color: var(--red-line); color: #e9a59a; }
+
+/* event cards */
+.ev { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
+.ev:active { filter: brightness(1.12); }
+.ev .g { font-weight: 800; font-size: 16px; color: var(--text); }
+.ev .v { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.ev .when { font-size: 13px; margin-top: 8px; color: var(--brass-light); font-weight: 600; }
+.ev .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.seats { font-weight: 800; color: var(--text); }
+.ev.mine { border-color: #5a4a30; }
+.ev.match { border-color: var(--green-line); }
+
+/* sheet */
+.sheet { position: fixed; inset: 0; background: var(--bg); z-index: 50; display: flex; flex-direction: column; transform: translateY(100%); transition: transform .2s ease; }
+.sheet.open { transform: none; }
+.sheet-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+.sheet-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); display: grid; gap: 8px; }
+.sheet-foot.two { grid-template-columns: 1fr 1fr; }
+.sheet-foot:empty { display: none; }
+.btn-main { padding: 15px; font-size: 16px; font-weight: 800; background: var(--brass); color: #121212; border-radius: 10px; }
+.field-label { font-size: 12px; color: var(--brass); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; margin-bottom: 7px; }
+.inp { width: 100%; background: #252525; border: 1px solid #333; border-radius: 8px; color: var(--text); font-size: 16px; padding: 11px 12px; outline: none; font-family: inherit; font-weight: 500; }
+.inp:focus { border-color: var(--brass); }
+textarea.inp { resize: vertical; min-height: 64px; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper button { width: 40px; height: 40px; font-size: 20px; background: #262626; border: 1px solid #333; }
+.stepper .val { font-size: 22px; font-weight: 800; min-width: 30px; text-align: center; }
+.hscroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.hscroll::-webkit-scrollbar { display: none; }
+.hscroll .chip { flex-shrink: 0; text-align: center; line-height: 1.2; }
+.slot { display: flex; align-items: center; gap: 10px; padding: 10px; background: #1f1f1f; border: 1px solid #2c2c2c; border-radius: 10px; margin-bottom: 6px; }
+.slot.final { background: var(--green-bg); border-color: var(--green-line); }
+.slot .t { flex: 1; font-weight: 700; font-size: 14px; }
+.slot .who { font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 3px; }
+.check { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #555; background: transparent; flex-shrink: 0; font-size: 15px; padding: 0; color: #121212; }
+.check.on { background: var(--brass-light); border-color: var(--brass-light); }
+.person { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #242424; }
+.person:last-child { border-bottom: none; }
+.ava { width: 34px; height: 34px; border-radius: 50%; background: #2e2a22; color: var(--brass-light); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex-shrink: 0; overflow: hidden; }
+.ava img { width: 100%; height: 100%; object-fit: cover; }
+.grow { flex: 1; min-width: 0; }
+.nm { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.det { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.week { display: grid; grid-template-columns: 52px repeat(3, 1fr); gap: 5px; align-items: center; }
+.week .h { font-size: 11px; color: var(--muted); text-align: center; font-weight: 600; }
+.week .d { font-size: 13px; font-weight: 700; color: var(--muted); }
+.week .d.we { color: var(--brass-light); }
+.week button { padding: 10px 0; font-size: 12px; background: #222; border: 1px solid #2e2e2e; color: #555; }
+.week button.on { background: var(--green-bg); border-color: var(--green-line); color: #9fd4b0; }
+.search { position: relative; }
+.search .inp { padding-left: 34px; }
+.search::before { content: '⌕'; position: absolute; left: 11px; top: 50%; transform: translateY(-52%); color: var(--muted); font-size: 18px; }
+.section-h { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 2px 8px; }
+.section-h:first-child { margin-top: 2px; }
+.section-h .t { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 700; }
+
+.toasts { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 8px; width: min(92%, 400px); pointer-events: none; }
+.toast { padding: 11px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; background: #252525; border: 1px solid #444; box-shadow: 0 4px 16px rgba(0,0,0,.5); text-align: center; }
+.toast.ok { background: var(--green-bg); border-color: var(--green-line); }
+.toast.warn { background: #3a2b1d; border-color: var(--brass); color: var(--brass-light); }
+.toast.err { background: var(--red-bg); border-color: var(--red-line); }
+#confirm { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; z-index: 300; padding: 20px; }
+#confirm.open { display: flex; }
+.confirm-box { background: var(--panel); border: 1px solid #333; border-radius: 14px; padding: 20px; width: 100%; max-width: 340px; }
+.confirm-box p { margin: 0 0 18px; text-align: center; line-height: 1.4; font-size: 15px; white-space: pre-line; }
+.confirm-box .grid2 button { padding: 13px; font-size: 15px; }
+.start { padding: 24px 16px; max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.logo { text-align: center; margin: 24px 0 8px; }
+.logo .t1 { font-size: 40px; }
+.logo .t2 { font-size: 28px; font-weight: 800; color: var(--brass-light); margin-top: 6px; }
+.logo .t3 { font-size: 13px; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toasts" id="toasts"></div>
+<div id="confirm"><div class="confirm-box"><p id="confirm-msg"></p><div class="grid2"><button id="confirm-no">Отмена</button><button id="confirm-yes" style="background:#5a2d2d;border:1px solid #7a3e3e">Да</button></div></div></div>
+
+<script type="module">
+// =====================================================================
+//  CONFIG
+// =====================================================================
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBeJ6tWCbV_fLadu8frliohxEea9UwuzyY",
+  authDomain: "railways-of-the-lost-atlas.firebaseapp.com",
+  databaseURL: "https://railways-of-the-lost-atlas-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "railways-of-the-lost-atlas",
+  storageBucket: "railways-of-the-lost-atlas.firebasestorage.app",
+  messagingSenderId: "430221975044",
+  appId: "1:430221975044:web:a71f7c9ec89263f58fdf51"
+};
+const FB_VER = '10.12.2';
+const ROOT = 'meet';
+// Заполните после создания бота в @BotFather (см. инструкцию):
+const BOT_USERNAME = '';   // например 'nastolki_club_bot' (без @)
+const APP_SHORTNAME = '';  // короткое имя мини-приложения из /newapp, например 'app'
+// Второй этап: адрес сервера бота (Cloudflare Worker). Пусто — уведомления не отправляются.
+const BOT_API = '';
+
+const SEED_GAMES = ['Каркассон', 'Колонизаторы', 'Билет на поезд', 'Кодовые имена', 'Диксит', 'Имаджинариум',
+  'Брасс: Бирмингем', 'Крылья', 'Покорение Марса', 'Серп', 'Эволюция', 'Цитадели', 'Каскадия', '7 чудес: Дуэль',
+  'Агрикола', 'Мафия', 'Манчкин', 'Остров духов', 'Мрачная гавань', 'Железные дороги утерянного атласа'];
+const SEED_VENUES = ['Дома у организатора'];
+
+const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const PARTS = [['m', 'Утро', '10–14'], ['a', 'День', '14–18'], ['e', 'Вечер', '18–23']];
+const PART_TIME = { m: '12:00', a: '15:00', e: '19:00' };
+const TIMES = ['10:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'];
+
+// =====================================================================
+//  UTILS
+// =====================================================================
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clean = o => JSON.parse(JSON.stringify(o));
+const norm = s => String(s || '').trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
+const LS = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+function toast(msg, type = '') {
+  const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg;
+  const box = $('#toasts'); box.appendChild(t);
+  while (box.children.length > 2) box.firstChild.remove();
+  setTimeout(() => { t.style.transition = 'opacity .2s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 220); }, 2600);
+}
+let confirmCb = null;
+function confirmBox(msg, cb, yes = 'Да') { $('#confirm-msg').textContent = msg; $('#confirm-yes').textContent = yes; confirmCb = cb; $('#confirm').classList.add('open'); }
+$('#confirm-no').onclick = () => { $('#confirm').classList.remove('open'); confirmCb = null; };
+$('#confirm-yes').onclick = () => { $('#confirm').classList.remove('open'); const cb = confirmCb; confirmCb = null; cb && cb(); };
+
+// dates: slots are local 'YYYY-MM-DD' + 'HH:MM'
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const todayYmd = () => ymd(new Date());
+const dayIdx = s => (parseYmd(s).getDay() + 6) % 7;                 // 0 = Пн
+const partOf = t => { const h = parseInt(t); return h < 14 ? 'm' : h < 18 ? 'a' : 'e'; };
+const slotKey = s => dayIdx(s.date) + partOf(s.time);
+const slotTs = s => { const d = parseYmd(s.date); const [h, m] = s.time.split(':').map(Number); d.setHours(h, m); return d.getTime(); };
+function fmtDate(s, withWeekday = true) {
+  const d = parseYmd(s);
+  const t = todayYmd(), tm = ymd(new Date(Date.now() + 864e5));
+  if (s === t) return 'Сегодня';
+  if (s === tm) return 'Завтра';
+  const str = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+  return withWeekday ? `${DAYS[dayIdx(s)]}, ${str}` : str;
+}
+const fmtSlot = s => `${fmtDate(s.date)} · ${s.time}`;
+function nextDateFor(dIdx) {
+  const d = new Date();
+  for (let i = 0; i < 8; i++) { const x = new Date(d.getTime() + i * 864e5); if ((x.getDay() + 6) % 7 === dIdx) return ymd(x); }
+  return ymd(d);
+}
+
+// =====================================================================
+//  TELEGRAM
+// =====================================================================
+const TG = window.Telegram?.WebApp || null;
+function readTgUser() {
+  try {
+    const u = TG?.initDataUnsafe?.user;
+    if (u && u.id) return { user: u, start: TG.initDataUnsafe.start_param || '' };
+  } catch {}
+  // fallback: data passed in the URL hash (works even if the SDK script didn't load)
+  try {
+    const h = new URLSearchParams(location.hash.slice(1));
+    const raw = h.get('tgWebAppData');
+    if (raw) {
+      const p = new URLSearchParams(raw);
+      const u = JSON.parse(p.get('user') || 'null');
+      if (u && u.id) return { user: u, start: p.get('start_param') || '' };
+    }
+  } catch {}
+  return null;
+}
+const tgData = readTgUser();
+const inTelegram = !!tgData;
+if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor?.('#1a1a1a'); TG.setBackgroundColor?.('#121212'); } catch {} }
+
+function eventLink(eid) {
+  if (BOT_USERNAME && APP_SHORTNAME) return `https://t.me/${BOT_USERNAME}/${APP_SHORTNAME}?startapp=e_${eid}`;
+  return location.origin + location.pathname + '?e=' + eid;
+}
+function openTgLink(url) {
+  if (TG?.openTelegramLink) { try { TG.openTelegramLink(url); return; } catch {} }
+  window.open(url, '_blank');
+}
+function shareToTelegram(text, url) {
+  openTgLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text));
+}
+function notifyBot(kind, data) {
+  if (!BOT_API) return;
+  fetch(BOT_API + '/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, ...data, initData: TG?.initData || '' }) }).catch(() => {});
+}
+
+// =====================================================================
+//  DATA LAYER
+// =====================================================================
+async function makeFirebaseApi() {
+  const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  const [A, AU, D] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-database.js')]);
+  const app = A.initializeApp(FIREBASE_CONFIG);
+  const auth = AU.getAuth(app);
+  const db = D.getDatabase(app);
+  await AU.signInAnonymously(auth);
+  const r = p => D.ref(db, ROOT + '/' + p);
+  const fail = e => toast('Не сохранилось: ' + e.message, 'err');
+  return {
+    subscribe(cb) { return D.onValue(D.ref(db, ROOT), s => cb(s.val() || {}), e => toast('Нет доступа к базе: ' + e.message, 'err')); },
+    set(p, v) { D.set(r(p), v).catch(fail); },
+    update(p, v) { D.update(r(p), v).catch(fail); },
+    push(p, v) { const ref = D.push(r(p)); D.set(ref, v).catch(fail); return ref.key; },
+    remove(p) { D.remove(r(p)).catch(fail); },
+    onConnection(cb) { D.onValue(D.ref(db, '.info/connected'), s => cb(!!s.val())); }
+  };
+}
+
+// =====================================================================
+//  STATE
+// =====================================================================
+let api = null, online = null;
+let DB = { users: {}, games: {}, venues: {}, events: {}, settings: {} };
+let tab = LS.get('meet_tab', 'events');
+let me = null;           // { uid, name, tg?: {id, username, photo} }
+let seeded = false;
+let pendingOpen = null;  // event id from link
+let pendingRender = false;
+const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'time')); };
+
+function myUid() {
+  if (inTelegram) return 'tg_' + tgData.user.id;
+  let id = LS.get('meet_uid');
+  if (!id) { id = 'w_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); LS.set('meet_uid', id); }
+  return id;
+}
+const userName = uid => DB.users?.[uid]?.name || '—';
+const gameName = gid => DB.games?.[gid]?.name || '—';
+const venueName = vid => DB.venues?.[vid]?.name || '—';
+
+// popularity: games — встречи с игрой + сколько людей отметили её в «Мои игры»; места — встречи там
+function gameCounts() {
+  const c = {};
+  Object.values(DB.events || {}).forEach(e => { if (e.game) c[e.game] = (c[e.game] || 0) + 1; });
+  Object.values(DB.users || {}).forEach(u => Object.keys(u.games || {}).forEach(g => c[g] = (c[g] || 0) + 1));
+  return c;
+}
+function venueCounts() {
+  const c = {};
+  Object.values(DB.events || {}).forEach(e => { if (e.venue) c[e.venue] = (c[e.venue] || 0) + 1; });
+  return c;
+}
+const byPopularity = (obj, counts) => Object.keys(obj || {}).sort((a, b) => (counts[b] || 0) - (counts[a] || 0) || obj[a].name.localeCompare(obj[b].name, 'ru'));
+
+function findGameByName(name) { const n = norm(name); return Object.keys(DB.games || {}).find(g => norm(DB.games[g].name) === n) || null; }
+function findVenueByName(name) { const n = norm(name); return Object.keys(DB.venues || {}).find(v => norm(DB.venues[v].name) === n) || null; }
+function addGame(name) {
+  name = name.trim(); if (!name) return null;
+  const ex = findGameByName(name); if (ex) return ex;
+  const id = api.push('games', { name, by: me.uid, at: Date.now() });
+  DB.games[id] = { name };
+  return id;
+}
+function addVenue(name, address = '') {
+  name = name.trim(); if (!name) return null;
+  const ex = findVenueByName(name); if (ex) return ex;
+  const id = api.push('venues', clean({ name, address: address.trim(), by: me.uid, at: Date.now() }));
+  DB.venues[id] = { name, address };
+  return id;
+}
+
+// events helpers
+const evSlots = e => Array.isArray(e.slots) ? e.slots : Object.values(e.slots || {});
+const evPeople = e => Object.keys(e.people || {});
+const isPast = e => {
+  const sl = evSlots(e);
+  if (e.final != null && sl[e.final]) return slotTs(sl[e.final]) < Date.now() - 3 * 3600e3;
+  return sl.every(s => slotTs(s) < Date.now() - 3 * 3600e3);
+};
+const firstTs = e => { const sl = evSlots(e); if (e.final != null && sl[e.final]) return slotTs(sl[e.final]); return Math.min(...sl.map(slotTs).filter(t => t > Date.now() - 3 * 3600e3), Infinity); };
+const isFull = e => e.max && evPeople(e).length >= e.max;
+function matchesMe(e) {
+  const u = DB.users?.[me.uid]; if (!u) return false;
+  if (!u.games?.[e.game]) return false;
+  const av = u.avail || {};
+  if (!Object.keys(av).length) return true;
+  const sl = evSlots(e);
+  const list = e.final != null && sl[e.final] ? [sl[e.final]] : sl;
+  return list.some(s => av[slotKey(s)]);
+}
+
+// =====================================================================
+//  BOOT / RENDER
+// =====================================================================
+function ensureMe() {
+  const uid = myUid();
+  const existing = DB.users?.[uid];
+  if (inTelegram) {
+    const u = tgData.user;
+    const name = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Игрок';
+    const tg = clean({ id: u.id, username: u.username || '', photo: u.photo_url || '' });
+    me = { uid, name: existing?.name || name, tg };
+    if (!existing || existing.tg?.username !== tg.username || existing.tg?.photo !== tg.photo || !existing.name)
+      api.update('users/' + uid, clean({ name: existing?.name || name, tg, seen: Date.now() }));
+    return true;
+  }
+  if (existing?.name) { me = { uid, name: existing.name, tg: existing.tg || null }; return true; }
+  me = { uid, name: '' };
+  return false;
+}
+
+function renderWelcome() {
+  $('#app').innerHTML = `<div class="content"><div class="start">
+    <div class="logo"><div class="t1">🎲</div><div class="t2">Настолки</div><div class="t3">Запись на игры и поиск компании</div></div>
+    <div class="card">
+      <div class="field-label">Как вас зовут?</div>
+      <input class="inp" id="w-name" maxlength="30" placeholder="Имя">
+      <div class="field-label" style="margin-top:12px">Ник в Telegram (необязательно)</div>
+      <input class="inp" id="w-tg" maxlength="40" placeholder="@username">
+      <button class="btn-main" style="width:100%;margin-top:12px" id="w-go">Продолжить</button>
+    </div>
+    <div class="hint">Удобнее всего открывать через Telegram-бота: тогда имя подставится само и бот сможет присылать уведомления. По ссылке в браузере тоже всё работает.</div>
+  </div></div>`;
+  $('#w-go').onclick = () => {
+    const name = $('#w-name').value.trim();
+    if (!name) return toast('Введите имя', 'warn');
+    const username = $('#w-tg').value.trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
+    api.update('users/' + me.uid, clean({ name, tg: username ? { username } : null, seen: Date.now() }));
+    me.name = name;
+  };
+}
+
+function render() {
+  if (!ensureMe()) { if (!$('#w-name')) renderWelcome(); return; }
+  if (pendingOpen && DB.events?.[pendingOpen]) { const id = pendingOpen; pendingOpen = null; setTimeout(() => openEvent(id), 50); }
+  const keep = $('#content')?.scrollTop || 0;
+  const TABS = [['events', '📅', 'Встречи'], ['create', '➕', 'Создать'], ['match', '🤝', 'Подбор']];
+  $('#app').innerHTML = `
+    <div class="top">
+      <span class="dot ${online === true ? 'on' : online === false ? 'off' : ''}"></span>
+      <div class="top-title">🎲 Настолки</div>
+      <button class="top-btn" id="me-btn">${esc(me.name)}</button>
+    </div>
+    <div class="content" id="content"></div>
+    <div class="tabs">${TABS.map(([id, ic, t]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}"><span class="ic">${ic}</span>${t}</button>`).join('')}</div>`;
+  $('#me-btn').onclick = openProfile;
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; LS.set('meet_tab', tab); render(); $('#content').scrollTop = 0; });
+  ({ events: renderEvents, create: renderCreate, match: renderMatch })[tab]($('#content'));
+  $('#content').scrollTop = keep;
+  if (sheetRefresh) sheetRefresh();
+}
+
+// ---------- events tab ----------
+function evCard(id) {
+  const e = DB.events[id]; const sl = evSlots(e);
+  const ppl = evPeople(e).length;
+  const mine = e.org === me.uid || e.people?.[me.uid];
+  const when = e.final != null && sl[e.final] ? `✅ ${fmtSlot(sl[e.final])}` : sl.filter(s => slotTs(s) > Date.now() - 3 * 3600e3).sort((a, b) => slotTs(a) - slotTs(b)).map(fmtSlot).slice(0, 3).join('  ·  ') + (sl.length > 3 ? '  …' : '');
+  return `<div class="ev ${mine ? 'mine' : matchesMe(e) ? 'match' : ''}" data-ev="${id}">
+    <div class="row"><span class="g">${esc(gameName(e.game))}</span>${e.status === 'cancelled' ? '<span class="tag r">отменена</span>' : e.final != null ? '<span class="tag g">время выбрано</span>' : '<span class="tag">выбор времени</span>'}</div>
+    <div class="v">📍 ${esc(venueName(e.venue))}</div>
+    <div class="when">${esc(when)}</div>
+    <div class="foot"><span>Организатор: ${esc(userName(e.org))}</span><span class="seats">${ppl}${e.max ? ' / ' + e.max : ''} 👤</span></div>
+  </div>`;
+}
+function renderEvents(el) {
+  const ids = Object.keys(DB.events || {}).filter(id => !isPast(DB.events[id]) && DB.events[id].status !== 'cancelled').sort((a, b) => firstTs(DB.events[a]) - firstTs(DB.events[b]));
+  const mine = ids.filter(id => DB.events[id].org === me.uid || DB.events[id].people?.[me.uid]);
+  const fit = ids.filter(id => !mine.includes(id) && matchesMe(DB.events[id]));
+  const rest = ids.filter(id => !mine.includes(id) && !fit.includes(id));
+  const hasPrefs = Object.keys(DB.users?.[me.uid]?.games || {}).length > 0;
+  el.innerHTML = `
+    ${mine.length ? `<div class="section-h"><span class="t">Мои встречи</span></div>${mine.map(evCard).join('')}` : ''}
+    ${fit.length ? `<div class="section-h"><span class="t">Подходят вам</span><span class="det">по вашим играм и времени</span></div>${fit.map(evCard).join('')}` : ''}
+    <div class="section-h"><span class="t">${mine.length || fit.length ? 'Другие встречи' : 'Ближайшие встречи'}</span></div>
+    ${rest.length ? rest.map(evCard).join('') : `<div class="empty">${ids.length ? 'Больше встреч нет' : 'Пока никто не собирает игру.<br>Создайте первую встречу!'}</div>`}
+    ${!hasPrefs ? `<div class="hint" style="margin-top:10px">Отметьте на вкладке <b>«Подбор»</b> свои игры и удобное время — подходящие встречи будут подниматься наверх, и вы увидите, с кем можно сыграть.</div>` : ''}
+    <button class="act brass" style="width:100%;margin-top:12px;padding:15px" id="ev-new">➕ Собрать игру</button>`;
+  el.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => openEvent(b.dataset.ev));
+  $('#ev-new').onclick = () => { tab = 'create'; LS.set('meet_tab', tab); render(); };
+}
+
+// ---------- create tab ----------
+let draft = LS.get('meet_draft', null) || { game: null, venue: null, slots: [], min: 2, max: 4, note: '' };
+const saveDraft = () => LS.set('meet_draft', draft);
+let pickDate = null, gameQuery = '', showAllGames = false, addingVenue = false;
+
+function renderCreate(el) {
+  const vc = venueCounts();
+  const venues = byPopularity(DB.venues, vc);
+  const days = Array.from({ length: 14 }, (_, i) => ymd(new Date(Date.now() + i * 864e5)));
+  draft.slots = draft.slots.filter(s => slotTs(s) > Date.now() - 3600e3);
+  const sorted = [...draft.slots].sort((a, b) => slotTs(a) - slotTs(b));
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="field-label">Во что играем</div>
+      <div class="search" style="margin-bottom:8px"><input class="inp" id="g-q" placeholder="Найти или добавить игру" value="${esc(gameQuery)}" autocomplete="off"></div>
+      <div class="chips" id="g-chips"></div>
+      <div class="det" style="margin-top:8px">Сначала самые популярные: цифра — сколько раз игру выбирали во встречах и в «Моих играх».</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">Где</div>
+      <div class="chips">
+        ${venues.map(v => `<button class="chip ${draft.venue === v ? 'sel' : ''}" data-venue="${v}">${esc(DB.venues[v].name)}${vc[v] ? `<span class="n">${vc[v]}</span>` : ''}</button>`).join('')}
+        <button class="chip add" id="v-add-btn">＋ Клуб или своё место</button>
+      </div>
+      ${addingVenue ? `<div style="margin-top:10px;display:grid;gap:8px">
+        <input class="inp" id="v-name" placeholder="Название: клуб «…», кафе, «у Сергея»" maxlength="60">
+        <input class="inp" id="v-addr" placeholder="Адрес (необязательно)" maxlength="100">
+        <button class="act brass" id="v-save">Добавить место</button></div>` : ''}
+      ${draft.venue && DB.venues?.[draft.venue]?.address ? `<div class="det" style="margin-top:8px">📍 ${esc(DB.venues[draft.venue].address)}</div>` : ''}
+    </div>
+
+    <div class="card">
+      <div class="field-label">Когда — предложите один или несколько вариантов</div>
+      <div class="hscroll" style="margin-bottom:8px">${days.map(d => `<button class="chip small ${pickDate === d ? 'sel' : ''}" data-day="${d}">${fmtDate(d, true).replace(', ', '<br>')}</button>`).join('')}</div>
+      ${pickDate ? `<div class="det" style="margin-bottom:6px">${fmtDate(pickDate)} — выберите время:</div>
+        <div class="chips">${TIMES.map(t => `<button class="chip small" data-time="${t}">${t}</button>`).join('')}
+        <input type="time" class="inp" id="t-custom" style="width:110px;padding:6px 8px;font-size:14px"></div>` : '<div class="det">Нажмите на день, потом на время.</div>'}
+      ${sorted.length ? `<div style="margin-top:10px">${sorted.map(s => `<div class="slot"><span class="t">${esc(fmtSlot(s))}</span><button class="chip small" data-rm="${s.date}|${s.time}">✕</button></div>`).join('')}</div>` : ''}
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div><div class="field-label">Игроков от</div><div class="stepper"><button data-st="min" data-d="-1">−</button><span class="val">${draft.min}</span><button data-st="min" data-d="1">+</button></div></div>
+        <div><div class="field-label">до</div><div class="stepper"><button data-st="max" data-d="-1">−</button><span class="val">${draft.max}</span><button data-st="max" data-d="1">+</button></div></div>
+      </div>
+      <div class="field-label" style="margin-top:12px">Комментарий</div>
+      <textarea class="inp" id="c-note" maxlength="300" placeholder="Объясню правила, нужен опыт, своя коробка…">${esc(draft.note)}</textarea>
+    </div>
+
+    <button class="btn-main" style="width:100%" id="c-go">Создать и пригласить</button>`;
+
+  const gq = $('#g-q');
+  const drawGames = () => {
+    const gc = gameCounts();
+    const q = norm(gameQuery);
+    const games = byPopularity(DB.games, gc).filter(g => !q || norm(DB.games[g].name).includes(q));
+    const exact = q && games.some(g => norm(DB.games[g].name) === q);
+    const LIMIT = 14;
+    const shown = showAllGames || q ? games : games.slice(0, LIMIT);
+    if (draft.game && !shown.includes(draft.game) && DB.games?.[draft.game]) shown.unshift(draft.game);
+    const box = $('#g-chips');
+    box.innerHTML = `${shown.map(g => `<button class="chip ${draft.game === g ? 'sel' : ''}" data-game="${g}">${esc(DB.games[g].name)}${gc[g] ? `<span class="n">${gc[g]}</span>` : ''}</button>`).join('')}
+      ${q && !exact ? `<button class="chip add" id="g-add">＋ Добавить «${esc(gameQuery.trim())}»</button>` : ''}
+      ${!q && games.length > LIMIT ? `<button class="chip small" id="g-more">${showAllGames ? 'Свернуть' : 'Ещё ' + (games.length - LIMIT)}</button>` : ''}
+      ${q && !shown.length && exact ? '' : ''}`;
+    box.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { draft.game = b.dataset.game; gameQuery = ''; saveDraft(); render(); });
+    const add = $('#g-add'); if (add) add.onclick = () => { draft.game = addGame(gameQuery); gameQuery = ''; saveDraft(); render(); toast('Игра добавлена', 'ok'); };
+    const more = $('#g-more'); if (more) more.onclick = () => { showAllGames = !showAllGames; drawGames(); };
+  };
+  drawGames();
+  gq.oninput = e => { gameQuery = e.target.value; drawGames(); };
+  gq.onkeydown = e => { if (e.key === 'Enter' && $('#g-add')) { e.preventDefault(); $('#g-add').click(); } };
+  el.querySelectorAll('[data-venue]').forEach(b => b.onclick = () => { draft.venue = b.dataset.venue; saveDraft(); render(); });
+  $('#v-add-btn').onclick = () => { addingVenue = !addingVenue; render(); if (addingVenue) $('#v-name').focus(); };
+  $('#v-save') && ($('#v-save').onclick = () => {
+    const n = $('#v-name').value; if (!n.trim()) return toast('Введите название места', 'warn');
+    draft.venue = addVenue(n, $('#v-addr').value); addingVenue = false; saveDraft(); render(); toast('Место добавлено', 'ok');
+  });
+  el.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { pickDate = pickDate === b.dataset.day ? null : b.dataset.day; render(); });
+  const addSlot = t => {
+    if (!t) return;
+    if (draft.slots.some(s => s.date === pickDate && s.time === t)) return toast('Такой вариант уже есть', 'warn');
+    const s = { date: pickDate, time: t };
+    if (slotTs(s) < Date.now()) return toast('Это время уже прошло', 'warn');
+    draft.slots.push(s); saveDraft(); render();
+  };
+  el.querySelectorAll('[data-time]').forEach(b => b.onclick = () => addSlot(b.dataset.time));
+  $('#t-custom') && ($('#t-custom').onchange = e => addSlot(e.target.value));
+  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const [d, t] = b.dataset.rm.split('|'); draft.slots = draft.slots.filter(s => !(s.date === d && s.time === t)); saveDraft(); render(); });
+  el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
+    const k = b.dataset.st, d = +b.dataset.d;
+    draft[k] = Math.max(1, Math.min(20, draft[k] + d));
+    if (draft.min > draft.max) { if (k === 'min') draft.max = draft.min; else draft.min = draft.max; }
+    saveDraft(); render();
+  });
+  $('#c-note').oninput = e => { draft.note = e.target.value; saveDraft(); };
+  $('#c-go').onclick = createEvent;
+}
+
+function createEvent() {
+  if (!draft.game) return toast('Выберите игру', 'warn');
+  if (!draft.venue) return toast('Выберите место', 'warn');
+  if (!draft.slots.length) return toast('Добавьте хотя бы один вариант времени', 'warn');
+  const slots = [...draft.slots].sort((a, b) => slotTs(a) - slotTs(b));
+  const votes = {}; slots.forEach((_, i) => votes[i] = true);
+  const ev = clean({
+    game: draft.game, venue: draft.venue, slots, min: draft.min, max: draft.max, note: draft.note.trim(),
+    org: me.uid, at: Date.now(), status: 'open',
+    final: slots.length === 1 ? 0 : null,
+    people: { [me.uid]: { at: Date.now(), votes } }
+  });
+  const id = api.push('events', ev);
+  DB.events[id] = ev;
+  notifyBot('new_event', { eid: id });
+  draft = { game: null, venue: draft.venue, slots: [], min: draft.min, max: draft.max, note: '' }; saveDraft();
+  pickDate = null;
+  tab = 'events'; LS.set('meet_tab', tab);
+  render();
+  openEvent(id, true);
+}
+
+// ---------- match tab ----------
+function renderMatch(el) {
+  const u = DB.users?.[me.uid] || {};
+  const myGames = Object.keys(u.games || {}).filter(g => DB.games?.[g]);
+  const av = u.avail || {};
+  const avCount = Object.keys(av).length;
+
+  // people with common games and time
+  const res = [];
+  Object.entries(DB.users || {}).forEach(([uid, o]) => {
+    if (uid === me.uid) return;
+    const cg = myGames.filter(g => o.games?.[g]);
+    if (!cg.length) return;
+    const oav = o.avail || {};
+    const ct = Object.keys(av).filter(k => oav[k]);
+    if (avCount && Object.keys(oav).length && !ct.length) return;
+    res.push({ uid, o, cg, ct, score: cg.length * 3 + ct.length });
+  });
+  res.sort((a, b) => b.score - a.score);
+  const slotLabel = k => DAYS[+k[0]] + ' ' + PARTS.find(p => p[0] === k[1])[1].toLowerCase();
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="row"><span class="label" style="margin:0">Мои игры</span><button class="chip small" id="m-games">Изменить</button></div>
+      <div style="margin-top:8px">${myGames.length ? myGames.map(g => `<span class="tag b">${esc(gameName(g))}</span>`).join('') : '<div class="det">Отметьте игры, в которые хотите сыграть.</div>'}</div>
+    </div>
+    <div class="card">
+      <div class="label">Когда могу играть</div>
+      <div class="week">
+        <span></span>${PARTS.map(p => `<span class="h">${p[1]}<br><span style="opacity:.7">${p[2]}</span></span>`).join('')}
+        ${DAYS.map((d, i) => `<span class="d ${i > 4 ? 'we' : ''}">${d}</span>${PARTS.map(p => `<button class="${av[i + p[0]] ? 'on' : ''}" data-av="${i + p[0]}">${av[i + p[0]] ? '✓' : '·'}</button>`).join('')}`).join('')}
+      </div>
+      <div class="det" style="margin-top:8px">${avCount ? 'Отмечено ' + avCount + '. ' : ''}Нажимайте на клетки. Ничего не отмечено — значит, время любое.</div>
+    </div>
+    <div class="section-h"><span class="t">С кем сыграть</span></div>
+    ${!myGames.length ? '<div class="empty">Сначала отметьте свои игры</div>'
+      : res.length ? res.map(r => `
+        <div class="card" style="margin-bottom:8px">
+          <div class="person" style="border:none;padding:0 0 8px">${avatar(r.uid)}<div class="grow"><div class="nm">${esc(r.o.name)}</div>
+            <div class="det">${r.o.tg?.username ? '@' + esc(r.o.tg.username) : 'без Telegram'}</div></div></div>
+          <div>${r.cg.map(g => `<span class="tag b">${esc(gameName(g))}</span>`).join('')}</div>
+          ${r.ct.length ? `<div style="margin-top:4px">${r.ct.slice(0, 6).map(k => `<span class="tag g">${slotLabel(k)}</span>`).join('')}${r.ct.length > 6 ? `<span class="tag">+${r.ct.length - 6}</span>` : ''}</div>` : ''}
+          <div class="grid2" style="margin-top:10px">
+            <button class="act brass" data-invite="${r.uid}">Позвать на игру</button>
+            <button class="act blue" data-write="${r.uid}" ${r.o.tg?.username ? '' : 'disabled'}>Написать</button>
+          </div>
+        </div>`).join('')
+      : '<div class="empty">Пока нет игроков с общими играми и временем.<br>Позовите друзей — чем больше людей отметят игры, тем лучше подбор.</div>'}
+    ${myGames.length ? `<button class="act blue" style="width:100%;margin-top:4px" id="m-share">Пригласить друзей в приложение</button>` : ''}`;
+
+  $('#m-games').onclick = openMyGames;
+  el.querySelectorAll('[data-av]').forEach(b => b.onclick = () => {
+    const k = b.dataset.av; const next = { ...(u.avail || {}) };
+    if (next[k]) delete next[k]; else next[k] = true;
+    api.set('users/' + me.uid + '/avail', Object.keys(next).length ? next : null);
+    DB.users[me.uid] = { ...(DB.users[me.uid] || {}), avail: next }; render();
+  });
+  el.querySelectorAll('[data-write]').forEach(b => b.onclick = () => openTgLink('https://t.me/' + DB.users[b.dataset.write].tg.username));
+  el.querySelectorAll('[data-invite]').forEach(b => b.onclick = () => {
+    const r = res.find(x => x.uid === b.dataset.invite);
+    draft.game = r.cg[0];
+    if (r.ct.length) { const k = r.ct[0]; const s = { date: nextDateFor(+k[0]), time: PART_TIME[k[1]] }; if (slotTs(s) < Date.now()) s.date = ymd(new Date(parseYmd(s.date).getTime() + 7 * 864e5)); draft.slots = [s]; }
+    saveDraft(); tab = 'create'; LS.set('meet_tab', tab); render();
+    toast(`Игра «${gameName(r.cg[0])}» выбрана — укажите место и пригласите ${r.o.name}`, 'ok');
+  });
+  $('#m-share') && ($('#m-share').onclick = () => shareToTelegram('Записываемся на настолки — отметь свои игры и время, подберём компанию:', BOT_USERNAME && APP_SHORTNAME ? `https://t.me/${BOT_USERNAME}/${APP_SHORTNAME}` : location.origin + location.pathname));
+}
+function avatar(uid) {
+  const u = DB.users?.[uid] || {};
+  const letter = esc((u.name || '?').trim()[0] || '?').toUpperCase();
+  return `<div class="ava">${u.tg?.photo && /^https:\/\//.test(u.tg.photo) ? `<img src="${esc(u.tg.photo)}" alt="" onerror="this.remove()">` : ''}${u.tg?.photo ? '' : letter}</div>`;
+}
+
+// =====================================================================
+//  SHEETS
+// =====================================================================
+let sheetRefresh = null;
+function sheet(title, build) {
+  closeSheet(true);
+  const el = document.createElement('div'); el.className = 'sheet'; el.id = 'sheet';
+  el.innerHTML = `<div class="top"><button class="top-btn" data-close>◀ Назад</button><div class="top-title" style="text-align:center">${esc(title)}</div><div style="width:70px"></div></div><div class="sheet-body"></div><div class="sheet-foot"></div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('open'));
+  el.querySelector('[data-close]').onclick = () => closeSheet();
+  const body = el.querySelector('.sheet-body'), foot = el.querySelector('.sheet-foot');
+  const draw = () => { if (!el.isConnected) return; const sc = body.scrollTop; build(body, foot); body.scrollTop = sc; };
+  draw();
+  sheetRefresh = draw;
+  if (TG?.BackButton) { try { TG.BackButton.show(); TG.BackButton.onClick(backHandler); } catch {} }
+  return draw;
+}
+const backHandler = () => closeSheet();
+function closeSheet(now = false) {
+  sheetRefresh = null;
+  if (TG?.BackButton) { try { TG.BackButton.offClick(backHandler); TG.BackButton.hide(); } catch {} }
+  const el = $('#sheet'); if (!el) return;
+  if (now) { el.remove(); return; }
+  el.id = ''; el.classList.remove('open'); setTimeout(() => el.remove(), 220);
+}
+
+// ---------- event ----------
+function openEvent(id, justCreated = false) {
+  sheet('Встреча', (body, foot) => {
+    const e = DB.events?.[id];
+    if (!e) { body.innerHTML = '<div class="empty">Встреча не найдена или удалена</div>'; foot.innerHTML = ''; return; }
+    const sl = evSlots(e);
+    const ppl = evPeople(e);
+    const isOrg = e.org === me.uid;
+    const myVotes = e.people?.[me.uid]?.votes || {};
+    const joined = !!e.people?.[me.uid];
+    const cancelled = e.status === 'cancelled';
+    const full = isFull(e) && !joined;
+    const venue = DB.venues?.[e.venue] || {};
+    const order = sl.map((s, i) => i).sort((a, b) => slotTs(sl[a]) - slotTs(sl[b]));
+    body.innerHTML = `
+      ${justCreated ? `<div class="hint">Встреча создана. Теперь позовите людей — кнопка <b>«Пригласить в Telegram»</b> внизу.</div>` : ''}
+      <div class="card" style="margin:0">
+        <div class="row"><span style="font-weight:800;font-size:20px">${esc(gameName(e.game))}</span>${cancelled ? '<span class="tag r">отменена</span>' : ''}</div>
+        <div class="det" style="font-size:14px;margin-top:6px">📍 ${esc(venue.name || '—')}${venue.address ? '<br><span style="margin-left:22px">' + esc(venue.address) + '</span>' : ''}</div>
+        <div class="det" style="font-size:14px;margin-top:4px">👤 ${ppl.length}${e.max ? ' из ' + e.max : ''} · нужно от ${e.min || 1}</div>
+        ${e.note ? `<div style="margin-top:10px;font-size:14px;line-height:1.45;white-space:pre-line">${esc(e.note)}</div>` : ''}
+      </div>
+      <div>
+        <div class="field-label">${e.final != null ? 'Время' : sl.length > 1 ? 'Варианты времени — отметьте, когда можете' : 'Время'}</div>
+        ${order.map(i => {
+          const s = sl[i];
+          const voters = ppl.filter(p => e.people[p].votes?.[i]);
+          const isFinal = e.final === i;
+          const past = slotTs(s) < Date.now() - 3 * 3600e3;
+          return `<div class="slot ${isFinal ? 'final' : ''}" style="${e.final != null && !isFinal ? 'opacity:.45' : ''}">
+            ${e.final == null && !cancelled && !past ? `<button class="check ${myVotes[i] ? 'on' : ''}" data-vote="${i}">${myVotes[i] ? '✓' : ''}</button>` : (isFinal ? '<span style="font-size:18px">✅</span>' : '')}
+            <div class="grow"><div class="t">${esc(fmtSlot(s))}</div><div class="who">${voters.length ? voters.length + ': ' + voters.map(p => esc(userName(p))).join(', ') : 'пока никто'}</div></div>
+            ${isOrg && !cancelled && e.final == null && sl.length > 1 ? `<button class="chip small" data-final="${i}">Выбрать</button>` : ''}
+          </div>`;
+        }).join('')}
+        ${isOrg && e.final != null && sl.length > 1 && !cancelled ? `<button class="chip small" id="ev-unfinal">Вернуть выбор времени</button>` : ''}
+      </div>
+      <div class="card" style="margin:0">
+        <div class="label">Участники</div>
+        ${ppl.map(p => { const u = DB.users?.[p] || {}; return `<div class="person">${avatar(p)}<div class="grow"><div class="nm">${esc(u.name || '—')}${p === e.org ? ' <span class="tag b">организатор</span>' : ''}</div><div class="det">${u.tg?.username ? '@' + esc(u.tg.username) : ''}</div></div>${u.tg?.username && p !== me.uid ? `<button class="chip small" data-tgw="${esc(u.tg.username)}">✈️</button>` : ''}</div>`; }).join('') || '<div class="empty">Пока никого</div>'}
+      </div>
+      ${isOrg && !cancelled ? `<button class="act red" id="ev-cancel">Отменить встречу</button>` : ''}
+      ${isOrg && cancelled ? `<button class="act" id="ev-restore">Вернуть встречу</button>` : ''}`;
+
+    foot.className = 'sheet-foot two';
+    foot.innerHTML = cancelled ? '' : `
+      ${joined
+        ? (isOrg ? `<button class="act" id="ev-copy">Скопировать ссылку</button>` : `<button class="act" id="ev-leave">Не смогу</button>`)
+        : `<button class="act primary" id="ev-join" ${full ? 'disabled' : ''}>${full ? 'Мест нет' : 'Иду'}</button>`}
+      <button class="act blue" id="ev-share">✈️ Пригласить в Telegram</button>`;
+
+    const setVotes = votes => api.set(`events/${id}/people/${me.uid}/votes`, Object.keys(votes).length ? votes : null);
+    body.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => {
+      const i = b.dataset.vote;
+      if (!joined) {
+        if (full) return toast('Мест нет', 'warn');
+        api.set(`events/${id}/people/${me.uid}`, { at: Date.now(), votes: { [i]: true } });
+        notifyBot('join', { eid: id });
+        return toast('Вы записались', 'ok');
+      }
+      const v = { ...myVotes }; if (v[i]) delete v[i]; else v[i] = true;
+      setVotes(v);
+    });
+    body.querySelectorAll('[data-final]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.final;
+      confirmBox(`Назначить игру на ${fmtSlot(sl[i])}?`, () => { api.set(`events/${id}/final`, i); notifyBot('final', { eid: id }); toast('Время назначено', 'ok'); }, 'Назначить');
+    });
+    body.querySelectorAll('[data-tgw]').forEach(b => b.onclick = () => openTgLink('https://t.me/' + b.dataset.tgw));
+    $('#ev-unfinal') && ($('#ev-unfinal').onclick = () => api.set(`events/${id}/final`, null));
+    $('#ev-cancel') && ($('#ev-cancel').onclick = () => confirmBox('Отменить встречу? Участники увидят, что она отменена.', () => { api.set(`events/${id}/status`, 'cancelled'); notifyBot('cancel', { eid: id }); }, 'Отменить'));
+    $('#ev-restore') && ($('#ev-restore').onclick = () => api.set(`events/${id}/status`, 'open'));
+    $('#ev-join') && ($('#ev-join').onclick = () => {
+      const votes = {};
+      if (e.final != null) votes[e.final] = true; else sl.forEach((s, i) => { if (slotTs(s) > Date.now()) votes[i] = true; });
+      api.set(`events/${id}/people/${me.uid}`, { at: Date.now(), votes });
+      notifyBot('join', { eid: id });
+      toast(e.final == null && sl.length > 1 ? 'Записались! Снимите галочки с неудобных вариантов' : 'Вы записались', 'ok');
+    });
+    $('#ev-leave') && ($('#ev-leave').onclick = () => confirmBox('Выписаться из встречи?', () => { api.remove(`events/${id}/people/${me.uid}`); notifyBot('leave', { eid: id }); }, 'Выписаться'));
+    const link = eventLink(id);
+    const text = () => {
+      const when = e.final != null ? fmtSlot(sl[e.final]) : sl.length > 1 ? 'время выбираем: ' + order.map(i => fmtSlot(sl[i])).join(', ') : fmtSlot(sl[0]);
+      return `🎲 ${gameName(e.game)}\n📍 ${venue.name || ''}${venue.address ? ', ' + venue.address : ''}\n🕒 ${when}\n👤 ${ppl.length}${e.max ? '/' + e.max : ''}\nЗаписывайтесь:`;
+    };
+    $('#ev-share') && ($('#ev-share').onclick = () => shareToTelegram(text(), link));
+    $('#ev-copy') && ($('#ev-copy').onclick = () => navigator.clipboard?.writeText(text() + ' ' + link).then(() => toast('Приглашение скопировано', 'ok'), () => toast('Не удалось скопировать', 'err')));
+  });
+}
+
+// ---------- my games ----------
+function openMyGames() {
+  let q = '';
+  const draw = sheet('Мои игры', (body, foot) => {
+    const gc = gameCounts();
+    const mine = DB.users?.[me.uid]?.games || {};
+    const nq = norm(q);
+    const list = byPopularity(DB.games, gc).filter(g => !nq || norm(DB.games[g].name).includes(nq));
+    const exact = nq && list.some(g => norm(DB.games[g].name) === nq);
+    if (!body.querySelector('#mg-q')) {
+      body.innerHTML = `
+        <div class="search"><input class="inp" id="mg-q" placeholder="Найти или добавить игру" value="${esc(q)}" autocomplete="off"></div>
+        <div class="det">Отметьте всё, во что хотите сыграть. Сверху — популярные.</div>
+        <div class="chips" id="mg-chips"></div>`;
+      const inp = body.querySelector('#mg-q');
+      inp.oninput = e => { q = e.target.value; draw(); };
+      inp.onkeydown = e => { if (e.key === 'Enter' && body.querySelector('#mg-add')) { e.preventDefault(); body.querySelector('#mg-add').click(); } };
+    }
+    const box = body.querySelector('#mg-chips');
+    box.innerHTML = `
+        ${q && !exact ? `<button class="chip add" id="mg-add">＋ Добавить «${esc(q.trim())}»</button>` : ''}
+        ${list.map(g => `<button class="chip ${mine[g] ? 'sel' : ''}" data-mg="${g}">${mine[g] ? '✓ ' : ''}${esc(DB.games[g].name)}${gc[g] ? `<span class="n">${gc[g]}</span>` : ''}</button>`).join('')}`;
+    foot.className = 'sheet-foot';
+    foot.innerHTML = `<button class="btn-main" data-done>Готово · ${Object.keys(mine).length}</button>`;
+    const toggle = g => {
+      const next = { ...(DB.users?.[me.uid]?.games || {}) };
+      if (next[g]) delete next[g]; else next[g] = true;
+      api.set('users/' + me.uid + '/games', Object.keys(next).length ? next : null);
+      DB.users[me.uid] = { ...(DB.users[me.uid] || {}), games: next }; draw();
+    };
+    box.querySelectorAll('[data-mg]').forEach(b => b.onclick = () => toggle(b.dataset.mg));
+    const add = box.querySelector('#mg-add');
+    if (add) add.onclick = () => { const g = addGame(q); q = ''; body.querySelector('#mg-q').value = ''; if (!mine[g]) toggle(g); else draw(); };
+    foot.querySelector('[data-done]').onclick = () => closeSheet();
+  });
+}
+
+// ---------- profile ----------
+function openProfile() {
+  sheet('Профиль', (body, foot) => {
+    const u = DB.users?.[me.uid] || {};
+    body.innerHTML = `
+      <div class="person" style="border:none">${avatar(me.uid)}<div class="grow"><div class="nm" style="font-size:18px">${esc(u.name || me.name)}</div><div class="det">${inTelegram ? 'Вход через Telegram' : 'Вход по ссылке (без Telegram-бота)'}</div></div></div>
+      <div><div class="field-label">Имя</div><input class="inp" id="p-name" maxlength="30" value="${esc(u.name || me.name)}"></div>
+      ${inTelegram ? `<div class="det">Telegram: ${u.tg?.username ? '@' + esc(u.tg.username) : 'ник не задан'}</div>`
+        : `<div><div class="field-label">Ник в Telegram</div><input class="inp" id="p-tg" maxlength="40" placeholder="@username" value="${esc(u.tg?.username || '')}"></div>`}
+      <div class="hint">${BOT_API ? 'Уведомления приходят от бота в Telegram.' : 'Уведомления в Telegram появятся, когда подключим бота.'}</div>`;
+    foot.className = 'sheet-foot';
+    foot.innerHTML = `<button class="btn-main" data-save>Сохранить</button>`;
+    foot.querySelector('[data-save]').onclick = () => {
+      const name = body.querySelector('#p-name').value.trim(); if (!name) return toast('Введите имя', 'warn');
+      const patch = { name };
+      const tgi = body.querySelector('#p-tg');
+      if (tgi) { const un = tgi.value.trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//, ''); patch.tg = un ? { ...(u.tg || {}), username: un } : null; }
+      api.update('users/' + me.uid, clean(patch)); me.name = name; closeSheet(); toast('Сохранено', 'ok');
+    };
+  });
+}
+
+// =====================================================================
+//  BOOT
+// =====================================================================
+(async function boot() {
+  $('#app').innerHTML = '<div class="content"><div class="start"><div class="logo"><div class="t1">🎲</div><div class="t2">Настолки</div><div class="t3">Подключение…</div></div></div></div>';
+  const qs = new URLSearchParams(location.search);
+  const sp = tgData?.start || qs.get('tgWebAppStartParam') || '';
+  if (sp.startsWith('e_')) pendingOpen = sp.slice(2);
+  if (qs.get('e')) pendingOpen = qs.get('e');
+  try {
+    api = window.MEET_FAKE || await makeFirebaseApi();
+    api.onConnection(v => { online = v; const d = $('.top .dot'); if (d) d.className = 'dot ' + (v ? 'on' : 'off'); });
+  } catch (e) {
+    $('#app').innerHTML = `<div class="content"><div class="start"><div class="logo"><div class="t1">🎲</div><div class="t2">Настолки</div></div><div class="hint">Не удалось подключиться к серверу: ${esc(e.message || e)}. Проверьте интернет и обновите страницу.</div></div></div>`;
+    return;
+  }
+  document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !typing()) { pendingRender = false; render(); } }, 60));
+  api.subscribe(data => {
+    DB = { users: data.users || {}, games: data.games || {}, venues: data.venues || {}, events: data.events || {}, settings: data.settings || {} };
+    if (!seeded) {
+      seeded = true;
+      const uid = myUid();
+      if (!Object.keys(DB.games).length) SEED_GAMES.forEach(n => api.push('games', { name: n, by: uid, at: Date.now() }));
+      if (!Object.keys(DB.venues).length) SEED_VENUES.forEach(n => api.push('venues', { name: n, by: uid, at: Date.now() }));
+    }
+    if (typing() && me?.name) { pendingRender = true; return; }   // не мешаем печатать: обновим после ввода
+    render();
+  });
+})();
+</script>
+</body>
+</html>
